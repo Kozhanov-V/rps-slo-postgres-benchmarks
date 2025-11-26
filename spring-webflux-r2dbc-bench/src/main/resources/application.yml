@@ -1,0 +1,32 @@
+server:
+  http2:
+    enabled: false
+  shutdown: graceful
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  application:
+    name: webflux-r2dbc-benchmark-service
+  r2dbc:
+    url: r2dbc:pool:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME:bench}?initialSize=16&maxSize=64&acquireTimeout=PT5S&validationQuery=SELECT%201
+    username: ${DB_USER:bench}
+    password: ${DB_PASSWORD:bench}
+  main:
+    web-application-type: reactive
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+logging:
+  level:
+    root: WARN
+

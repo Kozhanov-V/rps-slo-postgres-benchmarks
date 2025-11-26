@@ -1,0 +1,496 @@
+{
+  "dashboard": {
+    "uid": "srv-slo-perf",
+    "title": "Services SLO & Performance (Prometheus)",
+    "tags": [
+      "SLO",
+      "Latency",
+      "RPS",
+      "CPU",
+      "RAM",
+      "Micrometer",
+      "Prometheus"
+    ],
+    "timezone": "",
+    "schemaVersion": 38,
+    "version": 1,
+    "refresh": "5s",
+    "editable": true,
+    "style": "dark",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "timepicker": {
+      "refresh_intervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "6h",
+        "12h",
+        "24h"
+      ]
+    },
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": {
+            "type": "grafana",
+            "uid": "-- Grafana --"
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "DS_PROMETHEUS",
+          "type": "datasource",
+          "label": "Prometheus",
+          "query": "prometheus",
+          "current": {
+            "selected": true,
+            "text": "Prometheus",
+            "value": "Prometheus"
+          },
+          "hide": 0
+        },
+        {
+          "name": "service",
+          "label": "Service",
+          "type": "query",
+          "hide": 0,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "refresh": 2,
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "selected": true,
+            "text": "All",
+            "value": ".*"
+          },
+          "query": "label_values(up{service!="",job!="postgres"}, service)",
+          "regex": "",
+          "sort": 1,
+          "definition": "label_values(up{service!="",job!="postgres"}, service)",
+          "options": []
+        },
+        {
+          "name": "http_path",
+          "label": "HTTP path (uri)",
+          "type": "query",
+          "hide": 0,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "refresh": 2,
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "selected": true,
+            "text": "All",
+            "value": ".*"
+          },
+          "query": "label_values(http_server_requests_seconds_bucket{service=~"$service",job!="postgres"}, uri)",
+          "regex": "",
+          "sort": 1,
+          "definition": "label_values(http_server_requests_seconds_bucket{service=~"$service",job!="postgres"}, uri)",
+          "options": []
+        },
+        {
+          "name": "sla_ms",
+          "label": "SLA p99 (ms)",
+          "type": "textbox",
+          "hide": 0,
+          "query": "200",
+          "current": {
+            "text": "200",
+            "value": "200"
+          }
+        },
+        {
+          "name": "cpu_cores",
+          "label": "CPU cores (fallback)",
+          "type": "textbox",
+          "hide": 0,
+          "query": "1",
+          "current": {
+            "text": "1",
+            "value": "1"
+          }
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "type": "table",
+        "title": "Services Summary (SLO & Resources)",
+        "description": "Per-service summary over last point in range.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 24,
+          "x": 0,
+          "y": 0
+        },
+        "options": {
+          "showHeader": true
+        },
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "align": "center"
+            },
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "sum by (service) (rate(http_server_requests_seconds_count{job!="postgres",service=~"$service",uri=~"$http_path"}[1m]) or rate(http_server_requests_seconds_count{job!="postgres",service=~"$service"}[1m]) or rate(http_requests_total{job!="postgres",service=~"$service"}[1m])) * on(service) group_left() clamp_min(($sla_ms - (1000 * histogram_quantile(0.99, sum by (le,service) (rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service",uri=~"$http_path"}[5m]) or rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service"}[5m]) or rate(http_request_duration_seconds_bucket{job!="postgres",service=~"$service"}[5m]))))) / $sla_ms, 0)",
+            "legendFormat": "RPS@SLA",
+            "instant": true
+          },
+          {
+            "refId": "B",
+            "expr": "1000 * histogram_quantile(0.50, sum by (le,service) (rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service",uri=~"$http_path"}[5m]) or rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service"}[5m]) or rate(http_request_duration_seconds_bucket{job!="postgres",service=~"$service"}[5m])))",
+            "legendFormat": "p50_ms",
+            "instant": true
+          },
+          {
+            "refId": "C",
+            "expr": "1000 * histogram_quantile(0.90, sum by (le,service) (rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service",uri=~"$http_path"}[5m]) or rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service"}[5m]) or rate(http_request_duration_seconds_bucket{job!="postgres",service=~"$service"}[5m])))",
+            "legendFormat": "p90_ms",
+            "instant": true
+          },
+          {
+            "refId": "D",
+            "expr": "1000 * histogram_quantile(0.99, sum by (le,service) (rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service",uri=~"$http_path"}[5m]) or rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service"}[5m]) or rate(http_request_duration_seconds_bucket{job!="postgres",service=~"$service"}[5m])))",
+            "legendFormat": "p99_ms",
+            "instant": true
+          },
+          {
+            "refId": "E",
+            "expr": "100 * (sum by (service) (rate(http_server_requests_seconds_count{job!="postgres",service=~"$service",status=~"5.."}[5m])) or sum by (service) (rate(http_requests_total{job!="postgres",service=~"$service",code=~"5.."}[5m]))) / (sum by (service) (rate(http_server_requests_seconds_count{job!="postgres",service=~"$service"}[5m])) or sum by (service) (rate(http_request_duration_seconds_count{job!="postgres",service=~"$service"}[5m])) or sum by (service) (rate(http_requests_total{job!="postgres",service=~"$service"}[5m])))",
+            "legendFormat": "errors_pct",
+            "instant": true
+          },
+          {
+            "refId": "F",
+            "expr": "100 * sum by (service) (rate(process_cpu_seconds_total{job!="postgres",service=~"$service"}[1m])) / $cpu_cores",
+            "legendFormat": "cpu_pct",
+            "instant": true
+          },
+          {
+            "refId": "G",
+            "expr": "sum by (service) (process_resident_memory_bytes{job!="postgres",service=~"$service"}) / 1024 / 1024",
+            "legendFormat": "ram_mb",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          {
+            "id": "joinByField",
+            "options": {
+              "by": [
+                "service"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "type": "timeseries",
+        "title": "RPS by service",
+        "description": "Requests per second per service (1m rate).",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "gridPos": {
+          "h": 7,
+          "w": 8,
+          "x": 0,
+          "y": 10
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "reqps",
+            "decimals": 2,
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": {
+            "showLegend": true,
+            "displayMode": "table",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "sum by (service) (rate(http_server_requests_seconds_count{job!="postgres",service=~"$service",uri=~"$http_path"}[1m]) or rate(http_server_requests_seconds_count{job!="postgres",service=~"$service"}[1m]) or rate(http_requests_total{job!="postgres",service=~"$service"}[1m]))",
+            "legendFormat": "{{service}}",
+            "instant": false
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "type": "timeseries",
+        "title": "Errors % (5xx)",
+        "description": "Share of 5xx responses over total requests (5m window).",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "gridPos": {
+          "h": 7,
+          "w": 8,
+          "x": 8,
+          "y": 10
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "decimals": 2,
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": {
+            "showLegend": true,
+            "displayMode": "table",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "100 * (sum by (service) (rate(http_server_requests_seconds_count{job!="postgres",service=~"$service",status=~"5.."}[5m])) or sum by (service) (rate(http_requests_total{job!="postgres",service=~"$service",code=~"5.."}[5m]))) / (sum by (service) (rate(http_server_requests_seconds_count{job!="postgres",service=~"$service"}[5m])) or sum by (service) (rate(http_request_duration_seconds_count{job!="postgres",service=~"$service"}[5m])) or sum by (service) (rate(http_requests_total{job!="postgres",service=~"$service"}[5m])))",
+            "legendFormat": "{{service}}",
+            "instant": false
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "type": "timeseries",
+        "title": "p99 latency (ms)",
+        "description": "p99 HTTP latency by service from histograms (5m window).",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "gridPos": {
+          "h": 7,
+          "w": 8,
+          "x": 16,
+          "y": 10
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "ms",
+            "decimals": 1,
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": {
+            "showLegend": true,
+            "displayMode": "table",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "1000 * histogram_quantile(0.99, sum by (le,service) (rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service",uri=~"$http_path"}[5m]) or rate(http_server_requests_seconds_bucket{job!="postgres",service=~"$service"}[5m]) or rate(http_request_duration_seconds_bucket{job!="postgres",service=~"$service"}[5m])))",
+            "legendFormat": "{{service}}",
+            "instant": false
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "type": "timeseries",
+        "title": "CPU usage %",
+        "description": "CPU usage per service (1m rate).",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "gridPos": {
+          "h": 7,
+          "w": 12,
+          "x": 0,
+          "y": 17
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "decimals": 1,
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": {
+            "showLegend": true,
+            "displayMode": "table",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "100 * sum by (service) (rate(process_cpu_seconds_total{job!="postgres",service=~"$service"}[1m])) / $cpu_cores",
+            "legendFormat": "{{service}}",
+            "instant": false
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "type": "timeseries",
+        "title": "RAM usage (MB)",
+        "description": "Resident memory per service in MB (process_resident_memory_bytes).",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "gridPos": {
+          "h": 7,
+          "w": 12,
+          "x": 12,
+          "y": 17
+        },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "megabytes",
+            "decimals": 0,
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": {
+            "showLegend": true,
+            "displayMode": "table",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "single",
+            "sort": "none"
+          }
+        },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "sum by (service) (process_resident_memory_bytes{job!="postgres",service=~"$service"}) / 1024 / 1024",
+            "legendFormat": "{{service}}",
+            "instant": false
+          }
+        ]
+      }
+    ]
+  },
+  "overwrite": true
+}

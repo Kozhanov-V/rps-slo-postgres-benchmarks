@@ -1,0 +1,129 @@
+version: "3.9"
+services:
+  jmeter:
+    cpus: "4.0"
+    mem_limit: 1g
+    build:
+      context: .
+      dockerfile: Dockerfile.jmeter
+    volumes:
+      - ./perf:/tests
+    working_dir: /tests
+    command: >
+      -Jhttpclient4.retrycount=1
+      -Jhttpclient4.validate_after_inactivity=2000
+      -Jhttpclient4.time_to_live=180000
+      -Jhttp.maxConnections=2000
+      -n -t plan2.jmx -l results.jtl -e -o report
+
+    sysctls:
+      - net.ipv4.ip_local_port_range=1024 65535
+      - net.ipv4.tcp_fin_timeout=15
+      - net.ipv4.tcp_tw_reuse=1
+      - net.core.somaxconn=65535
+      - net.ipv4.tcp_max_syn_backlog=65535
+
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: bench
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+    ports:
+      - "5432:5432"
+    cpus: "2.0"
+    mem_limit: 2g
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
+    command: [
+      "postgres",
+      "-c", "max_connections=300",
+      "-c", "shared_buffers=512MB",
+      "-c", "work_mem=8MB",
+      "-c", "effective_cache_size=1536MB",
+      "-c", "maintenance_work_mem=128MB",
+      "-c", "synchronous_commit=on",
+      "-c", "shared_preload_libraries=pg_stat_statements",
+      "-c", "track_activity_query_size=32768"
+    ]
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
+
+  svc-spring-mvc-jdbc:
+    build:
+      context: ./spring-mvc-jdbc-bench
+      dockerfile: Dockerfile
+    image: spring-mvc-jdbc-bench:latest
+    environment: &dbenv
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: bench
+      DB_USER: bench
+      DB_PASSWORD: bench
+    depends_on: [postgres]
+    ports: ["8083:8080"]
+    cpus: "2.0"
+    mem_limit: 2g
+
+  svc-spring-webflux-r2dbc:
+    build:
+      context: ./spring-webflux-r2dbc-bench
+      dockerfile: Dockerfile
+    image: spring-webflux-r2dbc-bench:latest
+    environment: *dbenv
+    depends_on: [postgres]
+    ports: ["8082:8080"]
+    cpus: "2.0"
+    mem_limit: 2g
+
+  svc-ktor-jdbc:
+    build:
+      context: ./bench-ktor-jdbc
+      dockerfile: Dockerfile
+    image: bench-ktor-jdbc:latest
+    environment:
+      <<: *dbenv
+      HTTP_PORT: "8080"
+      HTTP_HOST: "0.0.0.0"
+    depends_on: [postgres]
+    ports: [ "8081:8080" ]
+    cpus: "2.0"
+    mem_limit: 2g
+
+
+  svc-go-pgx:
+    build:
+      context: ./go-pgx-bench
+      dockerfile: Dockerfile
+    image: go-pgx-bench:latest
+    environment: *dbenv
+    depends_on: [postgres]
+    ports: ["8084:8080"]
+    cpus: "2.0"
+    mem_limit: 2g
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    ports: ["9090:9090"]
+    cpus: "0.5"
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    ports: ["3000:3000"]
+    cpus: "0.5"
+    mem_limit: 512m
+
+
+
+
+

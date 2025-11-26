@@ -1,0 +1,9 @@
+FROM justb4/jmeter
+
+# Plugins Manager + CMDRunner + нужные плагины
+RUN wget -qO $JMETER_HOME/lib/ext/plugins-manager.jar https://jmeter-plugins.org/get/ \
+ && wget -qO $JMETER_HOME/lib/cmdrunner-2.3.jar \
+    https://repo1.maven.org/maven2/kg/apc/cmdrunner/2.3/cmdrunner-2.3.jar \
+ && java -cp $JMETER_HOME/lib/ext/plugins-manager.jar \
+    org.jmeterplugins.repository.PluginManagerCMDInstaller \
+ && $JMETER_HOME/bin/PluginsManagerCMD.sh install jpgc-casutg,jpgc-tst,bzm-random-csv

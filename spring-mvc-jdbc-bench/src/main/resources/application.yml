@@ -1,0 +1,47 @@
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 200  # можно 200–256; больше смысла нет, если пул БД=192
+
+spring:
+  application:
+    name: status-service
+  datasource:
+    driver-class-name: org.postgresql.Driver
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,info,prometheus"
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  level:
+    root: WARN
+
+app:
+  db:
+    host: ${DB_HOST:localhost}
+    port: ${DB_PORT:5432}
+    name: ${DB_NAME:postgres}
+    user: ${DB_USER:bench}
+    password: ${DB_PASSWORD:bench}
+    pool:
+      max-size: ${HIKARI_MAX_POOL_SIZE:${DB_POOL_SIZE:64}}
+      conn-timeout-ms: ${HIKARI_CONN_TIMEOUT_MS:3000}
+      idle-timeout-ms: ${HIKARI_IDLE_TIMEOUT_MS:600000}
+      max-lifetime-ms: ${HIKARI_MAX_LIFETIME_MS:1800000}
+    statement-timeout-ms: ${DB_STATEMENT_TIMEOUT_MS:5000}
+  jdbc:
+    query-timeout-seconds: ${JDBC_QUERY_TIMEOUT_SECONDS:5}
